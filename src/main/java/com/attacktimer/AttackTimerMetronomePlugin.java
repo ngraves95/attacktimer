@@ -362,11 +362,11 @@ public class AttackTimerMetronomePlugin extends Plugin
     // Match only the start of the line with `^` and the Pattern.MULTILINE
     private static final Pattern EAT_MESSAGE = Pattern.compile(
             "^(" + GENERIC_EAT + "|" + BARBARIAN_POTIONS + "|" + JUG_OF_WINE + "|" + VAMPYRIUM_EAT + ")",
-            Pattern.MULTILINE & Pattern.CASE_INSENSITIVE);
+            Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
     //
     private static final Pattern SLOW_FOOD = Pattern.compile("^(" + VAMPYRIUM_EAT + ")",
-            Pattern.MULTILINE & Pattern.CASE_INSENSITIVE);
+            Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
     // gnome foods are also fast eats (Note these are not the food names as the wiki lists them, but the name
     // as written in chat), also pre-made and handmade have the same chat message.
