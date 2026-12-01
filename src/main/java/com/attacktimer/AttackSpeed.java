@@ -191,6 +191,11 @@ public class AttackSpeed
         return false;
     }
 
+    public void clearUsingMagic()
+    {
+        isUsingMagic = false;
+    }
+
     @VisibleForTesting
     public void reset()
     {
