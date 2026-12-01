@@ -365,7 +365,6 @@ public class AttackTimerMetronomePlugin extends Plugin
             "^(" + GENERIC_EAT + "|" + BARBARIAN_POTIONS + "|" + JUG_OF_WINE + "|" + VAMPYRIUM_EAT + "|" + GUTHIX_ROOT + ")",
             Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
-    //
     private static final Pattern SLOW_FOOD = Pattern.compile("^(" + VAMPYRIUM_EAT + ")",
             Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
