@@ -50,17 +50,19 @@ import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStats;
 import org.apache.commons.lang3.ArrayUtils;
+import org.slf4j.Logger;
 
 public class Utils
 {
+    private static int NOT_FOUND = -1;
     public static int getItemIdFromContainer(final ItemContainer container, final int slotID)
     {
         if (container == null)
         {
-            return -1;
+            return NOT_FOUND;
         }
         final Item item = container.getItem(slotID);
-        return (item != null) ? item.getId() : -1;
+        return (item != null) ? item.getId() : NOT_FOUND;
     }
 
     public static int getWeaponIdRaw(final Client client)
@@ -244,11 +246,16 @@ public class Utils
         return itemManager.getItemStats(weaponId);
     }
 
-    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId)
+    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId, final Logger log)
     {
         final ItemStats weaponStats = getWeaponStats(client, itemManager, weaponId);
         if (weaponStats == null)
         {
+            // bare-hand would be NOT_FOUND so don't spam logs in that case.
+            if (weaponId != NOT_FOUND)
+            {
+                log.warn("Weapon id {} didn't have any stats", weaponId);
+            }
             // Assume bare-handed
             return 4;
         }
