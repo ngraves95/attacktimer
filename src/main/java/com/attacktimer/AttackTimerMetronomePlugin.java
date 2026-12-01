@@ -136,7 +136,6 @@ public class AttackTimerMetronomePlugin extends Plugin
     private int lastUsedWeaponId = -1;
     private Actor lastTarget = null;
     private boolean trackingLostTicks = false;
-    private boolean isUsingMagic = false;
 
     private Map<GameObject, Tile> sailingCannons = new HashMap<GameObject, Tile>();
 
@@ -363,11 +362,11 @@ public class AttackTimerMetronomePlugin extends Plugin
     // Match only the start of the line with `^` and the Pattern.MULTILINE
     private static final Pattern EAT_MESSAGE = Pattern.compile(
             "^(" + GENERIC_EAT + "|" + BARBARIAN_POTIONS + "|" + JUG_OF_WINE + "|" + VAMPYRIUM_EAT + ")",
-            Pattern.MULTILINE & Pattern.CASE_INSENSITIVE);
+            Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
     //
     private static final Pattern SLOW_FOOD = Pattern.compile("^(" + VAMPYRIUM_EAT + ")",
-            Pattern.MULTILINE & Pattern.CASE_INSENSITIVE);
+            Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
     // gnome foods are also fast eats (Note these are not the food names as the wiki lists them, but the name
     // as written in chat), also pre-made and handmade have the same chat message.
@@ -395,7 +394,7 @@ public class AttackTimerMetronomePlugin extends Plugin
             switch (attackState)
             {
             case NOT_ATTACKING:
-                isUsingMagic = false;
+                ATTACK_SPEED.clearUsingMagic();
                 // If not previously attacking, this action can result in a queued attack or
                 // an instant attack. If its queued, don't trigger the cooldown yet.
                 if (Attacking.isPlayerAttacking(client, npcManager, sailingCannons))
@@ -537,7 +536,7 @@ public class AttackTimerMetronomePlugin extends Plugin
 
     public void onRender()
     {
-        final int delta = VariableSpeed.SHADOW_CRASH.onRender(client, attackDelayHoldoffTicks, isUsingMagic, config.debugLogs());
+        final int delta = VariableSpeed.SHADOW_CRASH.onRender(client, attackDelayHoldoffTicks, ATTACK_SPEED.isUsingMagic(), config.debugLogs());
 
         if (delta != 0)
         {
