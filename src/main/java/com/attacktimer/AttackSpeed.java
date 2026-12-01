@@ -34,6 +34,7 @@ import com.google.common.collect.ImmutableMap;
 import java.util.ArrayDeque;
 import java.util.Map;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.events.FakeXpDrop;
 import net.runelite.api.events.SoundEffectPlayed;
@@ -47,6 +48,7 @@ import net.runelite.client.game.ItemManager;
  * as individual variable speed implementations may also track their own state. It was refactored out of the
  * main plugin so that other capabilities can compute this.
  */
+@Slf4j
 public class AttackSpeed
 {
     AttackSpeed(final TickCount tc)
@@ -116,7 +118,7 @@ public class AttackSpeed
             return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, 7);
         }
 
-        final int aspeed = Utils.getWeaponSpeed(client, itemManager, weaponId);
+        final int aspeed = Utils.getWeaponSpeed(client, itemManager, weaponId, log);
         // Deadline for next available attack.
         return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, aspeed);
     }

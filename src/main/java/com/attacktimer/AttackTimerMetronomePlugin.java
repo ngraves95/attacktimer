@@ -358,13 +358,13 @@ public class AttackTimerMetronomePlugin extends Plugin
                                                                                   // https://oldschool.runescape.wiki/w/Barbarian_Training#Barbarian_potions
     private static final String JUG_OF_WINE = "You drink the wine"; // Wine
                                                                     // https://oldschool.runescape.wiki/w/Jug_of_wine
+    private static final String GUTHIX_ROOT = "You take a bite of the root. It grows back immediately"; // https://oldschool.runescape.wiki/w/Guthixian_root
 
     // Match only the start of the line with `^` and the Pattern.MULTILINE
     private static final Pattern EAT_MESSAGE = Pattern.compile(
-            "^(" + GENERIC_EAT + "|" + BARBARIAN_POTIONS + "|" + JUG_OF_WINE + "|" + VAMPYRIUM_EAT + ")",
+            "^(" + GENERIC_EAT + "|" + BARBARIAN_POTIONS + "|" + JUG_OF_WINE + "|" + VAMPYRIUM_EAT + "|" + GUTHIX_ROOT + ")",
             Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
-    //
     private static final Pattern SLOW_FOOD = Pattern.compile("^(" + VAMPYRIUM_EAT + ")",
             Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
 
