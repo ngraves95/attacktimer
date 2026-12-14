@@ -225,9 +225,6 @@ public class Utils
     // var itemManager = inject(ItemManager.class);
     // log.info("Speed {}", itemManager.getItemStats(<id_to_test>).getEquipment().getAspeed());
     private static final Map<Integer, Integer> NON_STANDARD_ATTACK_SPEEDS = new ImmutableMap.Builder<Integer, Integer>()
-            .put(ItemID.HALLOWFELL, 6)
-            .put(ItemID.ZORYAS_TOME, 3)
-            .put(ItemID.ASCENSION_CROSSBOWS, 3)
             .build();
 
     public static int getWeaponId(final Client client)
