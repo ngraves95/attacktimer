@@ -85,7 +85,7 @@ public class AttackSpeed
      * @param itemManager the runelite item manager
      * @return the attack speed of the player.
      */
-    public int compute(final Client client, final AnimationData curAnimation, final Spellbook spellbook, final ItemManager itemManager)
+    public int compute(final Client client, final AnimationData curAnimation, final Spellbook spellbook, final ItemManager itemManager, final boolean debugLogs)
     {
         final int weaponId = Utils.getWeaponId(client);
         final PoweredStaves stave = PoweredStaves.getPoweredStaves(weaponId, curAnimation);
@@ -118,7 +118,7 @@ public class AttackSpeed
             return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, 7);
         }
 
-        final int aspeed = Utils.getWeaponSpeed(client, itemManager, weaponId, log);
+        final int aspeed = Utils.getWeaponSpeed(client, itemManager, weaponId, log, debugLogs);
         // Deadline for next available attack.
         return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, aspeed);
     }

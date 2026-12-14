@@ -304,7 +304,7 @@ public class AttackTimerMetronomePlugin extends Plugin
     private void setAttackDelay()
     {
         final AnimationData curAnimation = AnimationData.fromId(client.getLocalPlayer().getAnimation());
-        attackDelayHoldoffTicks = ATTACK_SPEED.compute(client, curAnimation, currentSpellBook, itemManager);
+        attackDelayHoldoffTicks = ATTACK_SPEED.compute(client, curAnimation, currentSpellBook, itemManager, config.debugLogs());
         lastUsedWeaponId = Utils.getWeaponId(client);
     }
 

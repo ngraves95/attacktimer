@@ -258,7 +258,7 @@ public class Utils
      */
     private static final int CACHE_PARAM_ATTACK_SPEED = 14;
 
-    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId, final Logger log)
+    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId, final Logger log, final boolean debugLogs)
     {
         final ItemStats weaponStats = getWeaponStats(client, itemManager, weaponId);
         if (weaponStats == null)
@@ -284,7 +284,16 @@ public class Utils
                 final int cacheSpeed = client.getItemDefinition(weaponId).getIntValue(CACHE_PARAM_ATTACK_SPEED);
                 if (cacheSpeed > 0)
                 {
-                    log.debug("Weapon id {} didn't have any stats, but found cache stats: {}", weaponId, cacheSpeed);
+                    // warn for `4` because that's the unarmed speed which is suspicious
+                    if (cacheSpeed == 4)
+                    {
+                        log.warn("Weapon id {} didn't have any stats, but found cache stats: {}", weaponId, cacheSpeed);
+                    }
+                    else if (debugLogs)
+                    {
+                        // presumably a happy path so only debug
+                        log.debug("Weapon id {} didn't have any stats, but found cache stats: {}", weaponId, cacheSpeed);
+                    }
                     return cacheSpeed;
                 }
                 log.warn("Weapon id {} didn't have any stats, cache stats are not positive: {}", weaponId, cacheSpeed);
