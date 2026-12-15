@@ -324,7 +324,7 @@ public interface AttackTimerMetronomeConfig extends Config
     @ConfigItem(
             position = 10000,
             keyName = "attacktimerVersion",
-            name = "Plugin version:            v1.3.9",
+            name = "Plugin version:            v1.3.10",
             description = ""
     )
     default void version()

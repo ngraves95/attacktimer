@@ -1,4 +1,4 @@
-# Attack Timer 
+# Attack Timer
 A plugin to show an attack cooldown timer, like in other MMOs.
 
 The plugin will automatically start a timer on attack.
@@ -9,7 +9,7 @@ Ticks until next attack may be enabled over your player's head.
 
 ## Updates
 
-## 1.3.5 - 1.3.9
+## 1.3.5 - 1.3.10
 
 * Support for The Fractured Archive weapons
   * Obligator (3 tick, 5 tick thrust)

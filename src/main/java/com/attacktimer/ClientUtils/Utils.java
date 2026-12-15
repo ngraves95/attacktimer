@@ -225,9 +225,6 @@ public class Utils
     // var itemManager = inject(ItemManager.class);
     // log.info("Speed {}", itemManager.getItemStats(<id_to_test>).getEquipment().getAspeed());
     private static final Map<Integer, Integer> NON_STANDARD_ATTACK_SPEEDS = new ImmutableMap.Builder<Integer, Integer>()
-            .put(ItemID.HALLOWFELL, 6)
-            .put(ItemID.ZORYAS_TOME, 3)
-            .put(ItemID.ASCENSION_CROSSBOWS, 3)
             .build();
 
     public static int getWeaponId(final Client client)
@@ -246,7 +243,22 @@ public class Utils
         return itemManager.getItemStats(weaponId);
     }
 
-    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId, final Logger log)
+
+    /**
+     * CACHE_PARAM_ATTACK_SPEED is inferred as index of the attack speed stat in the game cache based on a few
+     * cs2 scripts (8165 and 8166), however the most obvious to me is:
+     *
+     * https://github.com/runelite/cs2-scripts/blob/7a1673b4089b8ec053b515f34bf8ac4e39bea4b8/scripts/%5Bproc%2Cleague_area_details_echo_item%5D.cs2#L88
+     * ```
+     * def_string $string15 = "<tostring(oc_param($namedobj0, param_14))> ticks (0.6s per)";
+     *      8 = "Attack speed",
+     *      8 = $string15,
+     * ```
+     * As well as the cache viewer e.g. https://abextm.github.io/cache2/#/viewer/item/31113 params[14]
+     */
+    private static final int CACHE_PARAM_ATTACK_SPEED = 14;
+
+    public static int getWeaponSpeed(final Client client, final ItemManager itemManager, final int weaponId, final Logger log, final boolean debugLogs)
     {
         final ItemStats weaponStats = getWeaponStats(client, itemManager, weaponId);
         if (weaponStats == null)
@@ -254,7 +266,37 @@ public class Utils
             // bare-hand would be NOT_FOUND so don't spam logs in that case.
             if (weaponId != NOT_FOUND)
             {
-                log.warn("Weapon id {} didn't have any stats", weaponId);
+                // Unsure what causes this, we want to just trust the runelite itemManager to be giving us
+                // correct stats, however users have reported [1] [2] [3] that occasionally something glitches
+                // out and the item manager just returns `null` for every look up:
+                // > Weapon id 31113 didn't have any stats
+                // > Weapon id 20997 didn't have any stats
+                // > Weapon id 11806 didn't have any stats
+                //
+                // That's a tbow, sgs and eye, all of which definitely have stats.
+                //
+                // So as a fall back we can query the game cache "directly" rather than going through the item
+                // manager. To me this is unlikely to fix anything but it's relatively risk free.
+                //
+                // - [1]: https://github.com/ngraves95/attacktimer/issues/207
+                // - [2]: https://github.com/ngraves95/attacktimer/issues/208
+                // - [3]: https://github.com/ngraves95/attacktimer/issues/210
+                final int cacheSpeed = client.getItemDefinition(weaponId).getIntValue(CACHE_PARAM_ATTACK_SPEED);
+                if (cacheSpeed > 0)
+                {
+                    // warn for `4` because that's the unarmed speed which is suspicious
+                    if (cacheSpeed == 4)
+                    {
+                        log.warn("Weapon id {} didn't have any stats, but found cache stats: {}", weaponId, cacheSpeed);
+                    }
+                    else if (debugLogs)
+                    {
+                        // presumably a happy path so only debug
+                        log.debug("Weapon id {} didn't have any stats, but found cache stats: {}", weaponId, cacheSpeed);
+                    }
+                    return cacheSpeed;
+                }
+                log.warn("Weapon id {} didn't have any stats, cache stats are not positive: {}", weaponId, cacheSpeed);
             }
             // Assume bare-handed
             return 4;
