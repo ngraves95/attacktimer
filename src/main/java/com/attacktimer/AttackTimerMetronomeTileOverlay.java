@@ -141,13 +141,11 @@ public class AttackTimerMetronomeTileOverlay extends Overlay
         }
         if (config.countUp())
         {
-            final int attackPeriod = plugin.getWeaponPeriod();
-            final int ticksElapsed = attackPeriod - ticksRemaining + 1;
-
-        return String.valueOf(Math.max(1, ticksElapsed));
+            final int ticksElapsed = plugin.getCooldownLength() - ticksRemaining + 1;
+            return String.valueOf(Math.max(1, ticksElapsed));
         }
 
-return String.valueOf(config.useZeroBasedTickCount() ? ticksRemaining - 1 : ticksRemaining);
+        return String.valueOf(config.useZeroBasedTickCount() ? ticksRemaining - 1 : ticksRemaining);
     }
 
     private Color getTickColor()
