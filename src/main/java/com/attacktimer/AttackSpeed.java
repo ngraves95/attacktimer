@@ -29,7 +29,6 @@ import com.attacktimer.AnimationData.CombatSkill;
 import com.attacktimer.ClientUtils.Utils;
 import com.attacktimer.VariableSpeed.State.TickCount;
 import com.attacktimer.VariableSpeed.VariableSpeed;
-import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableMap;
 import java.util.ArrayDeque;
 import java.util.Map;
@@ -51,9 +50,10 @@ import net.runelite.client.game.ItemManager;
 @Slf4j
 public class AttackSpeed
 {
-    AttackSpeed(final TickCount tc)
+    AttackSpeed(final TickCount tc, final VariableSpeed variableSpeed)
     {
         this.tickCount = tc;
+        this.variableSpeed = variableSpeed;
     }
 
     private ArrayDeque<Integer> specialPercentageEvents = new ArrayDeque<Integer>();
@@ -62,6 +62,7 @@ public class AttackSpeed
     @Getter
     private int dmgDealt = -1;
     private final TickCount tickCount;
+    private final VariableSpeed variableSpeed;
     @Getter
     private int soundEffectTick = -1;
     @Getter
@@ -97,7 +98,7 @@ public class AttackSpeed
             // We are currently dealing with a staves in which case we can make decisions based on the
             // spellbook flag. We can only improve this by using a deprecated API to check the projectile
             // matches the stave rather than a manual spell, but this is good enough for now.
-            return VariableSpeed.compute(client, curAnimation, AttackProcedure.POWERED_STAVE, spellbook, dmgDealt, specDelta, specChangedTick, 4);
+            return variableSpeed.compute(client, curAnimation, AttackProcedure.POWERED_STAVE, spellbook, dmgDealt, specDelta, specChangedTick, 4);
         }
 
         if (matchesSpellbook(client, curAnimation, spellbook)
@@ -105,7 +106,7 @@ public class AttackSpeed
         {
             isUsingMagic = true;
             // You can cast with anything equipped in which case we shouldn't look to invent for speed.
-            return VariableSpeed.compute(client, curAnimation, AttackProcedure.MANUAL_AUTO_CAST, spellbook, dmgDealt, specDelta, specChangedTick, getMagicBaseSpeed(weaponId));
+            return variableSpeed.compute(client, curAnimation, AttackProcedure.MANUAL_AUTO_CAST, spellbook, dmgDealt, specDelta, specChangedTick, getMagicBaseSpeed(weaponId));
         }
 
         isUsingMagic = false;
@@ -115,12 +116,12 @@ public class AttackSpeed
             // For now we assume the only sailing specific weapon is
             // https://oldschool.runescape.wiki/w/Cannon_(facility) if they add other facilities which can
             // "attack" that assumption obviously needs re-visiting. The cannons currently are all 7-tick.
-            return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, 7);
+            return variableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, 7);
         }
 
         final int aspeed = Utils.getWeaponSpeed(client, itemManager, weaponId, log, debugLogs);
         // Deadline for next available attack.
-        return VariableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, aspeed);
+        return variableSpeed.compute(client, curAnimation, AttackProcedure.MELEE_OR_RANGE, spellbook, dmgDealt, specDelta, specChangedTick, aspeed);
     }
 
     public void onTick()
@@ -198,7 +199,6 @@ public class AttackSpeed
         isUsingMagic = false;
     }
 
-    @VisibleForTesting
     public void reset()
     {
         dmgDealt = -1;
