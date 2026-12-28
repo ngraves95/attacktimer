@@ -35,8 +35,11 @@ import com.attacktimer.WeaponType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.NPC;
+import net.runelite.api.Player;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
@@ -61,6 +64,8 @@ import net.runelite.api.gameval.SpotanimID;
  */
 public class TormentedDemons implements IVariableSpeed
 {
+    private static final String BIND_CHAT_MESSAGE = "spell binds you";
+
     private TickCount tickCount;
 
     TormentedDemons(TickCount tc)
@@ -94,6 +99,7 @@ public class TormentedDemons implements IVariableSpeed
         {
             return curSpeed;
         }
+
         // Finally the last checks, only certain attack styles and weapons can trigger the effect.
         switch (atkType)
         {
@@ -145,6 +151,56 @@ public class TormentedDemons implements IVariableSpeed
     }
 
     @Override
+    public void onChatMessage(final Client client, final ChatMessage event)
+    {
+        final ChatMessageType type = event.getType();
+        if (type != ChatMessageType.GAMEMESSAGE && type != ChatMessageType.SPAM)
+        {
+            return;
+        }
+        final String message = event.getMessage();
+        if (message == null || !message.contains(BIND_CHAT_MESSAGE))
+        {
+            return;
+        }
+
+        final DemonData activeDemon = findActiveDemon(client);
+        if (activeDemon != null)
+        {
+            // The bind message arrives 1 tick before the vulnerability animation begins.
+            activeDemon.startVulnerability(tickCount.get() + 1);
+        }
+    }
+
+    private DemonData findActiveDemon(final Client client)
+    {
+        final Player localPlayer = client.getLocalPlayer();
+        if (localPlayer == null)
+        {
+            return null;
+        }
+
+        final NPC target = Utils.getTargetNPC(client);
+        if (target != null && isTormentedDemon(target.getId()))
+        {
+            final DemonData targetDemon = tormentedDemons.get(target);
+            if (targetDemon != null)
+            {
+                return targetDemon;
+            }
+        }
+
+        for (final Entry<NPC, DemonData> td : tormentedDemons.entrySet())
+        {
+            if (localPlayer.equals(td.getKey().getInteracting()))
+            {
+                return td.getValue();
+            }
+        }
+        return null;
+    }
+
+    @Override
     public void onNpcSpawned(final Client client, final NpcSpawned npcSpawned)
     {
         final NPC npc = npcSpawned.getNpc();
@@ -179,35 +235,43 @@ public class TormentedDemons implements IVariableSpeed
         // VulTicksAfterEnd is just a guess the wiki isn't clear how long this period is, from testing 10
         // ticks feels about right.
         private static final int VULN_TICKS_AFTER_END = 10;
-        private Integer vulnerableStart;
-        private Integer vulnerableFinish;
+        private Integer vulnerableAnimStart;
+        private Integer vulnerableAnimFinish;
         private int attacked;
 
         DemonData(int tick, boolean vuln)
         {
+            this.attacked = -1;
             this.update(tick, vuln);
+        }
+
+        void startVulnerability(int startTick)
+        {
+            this.vulnerableAnimStart = Integer.valueOf(startTick);
+            this.vulnerableAnimFinish = Integer.valueOf(startTick);
+            // A new vulnerability window starts unconsumed
             this.attacked = -1;
         }
 
         void update(int tick, boolean vuln)
         {
-            // NOTE: we can't use the chat message "The demon's spell binds you" because this doesn't trigger
-            // at the start of any kill.
-            if (vuln && this.vulnerableStart == null)
+            if (vuln && this.vulnerableAnimStart == null)
             {
-                this.vulnerableStart = Integer.valueOf(tick);
-                this.vulnerableFinish = Integer.valueOf(tick);
+                this.startVulnerability(tick);
             }
-            else if (vuln && this.vulnerableStart != null)
+            else if (vuln && this.vulnerableAnimStart != null)
             {
-                this.vulnerableFinish = Integer.valueOf(tick);
+                if (this.vulnerableAnimFinish == null || tick > this.vulnerableAnimFinish.intValue())
+                {
+                    this.vulnerableAnimFinish = Integer.valueOf(tick);
+                }
             }
 
-            if (!vuln)
+            if (!vuln && this.vulnerableAnimStart != null && this.vulnerableAnimStart.intValue() < tick)
             {
-                this.vulnerableStart = null;
+                this.vulnerableAnimStart = null;
             }
-            if (this.attacked != -1 && this.attacked + 1 >= tick)
+            if (this.attacked != -1 && !isVulnerable(tick))
             {
                 this.attacked = -1;
             }
@@ -215,14 +279,22 @@ public class TormentedDemons implements IVariableSpeed
 
         boolean isVulnerable(int tick)
         {
-            if (this.vulnerableFinish == null)
+            if (this.vulnerableAnimFinish == null)
             {
                 return false;
             }
-            return (this.vulnerableFinish + VULN_TICKS_AFTER_END) > tick;
+            // On the server, player actions execute before NPC actions on the same game tick.
+            // Because onGameTick() updates DemonData before performAttack(), an attack on (or before)
+            // the tick the vulnerability spotanim begins happened before the demon became vulnerable.
+            if (this.vulnerableAnimStart != null && tick <= this.vulnerableAnimStart.intValue())
+            {
+                return false;
+            }
+            return (this.vulnerableAnimFinish + VULN_TICKS_AFTER_END) > tick;
         }
 
-        // vulnConsumed returns true if the demon was already attack, false if not and the vuln is still usable
+        // vulnConsumed returns true if the demon was already attacked during this vulnerability window,
+        // false if not (or if recomputing the same attack on the same tick) and marks it consumed.
         boolean vulnConsumed(int tick)
         {
             if (this.attacked == tick || this.attacked == -1)
@@ -230,16 +302,7 @@ public class TormentedDemons implements IVariableSpeed
                 this.consumeVuln(tick);
                 return false;
             }
-            else if (this.attacked > tick + VULN_TICKS_AFTER_END)
-            {
-                // already attacked within the window don't consume the vuln again we let update handle this
-                return true;
-            }
-            else
-            {
-                this.consumeVuln(tick);
-                return false;
-            }
+            return true;
         }
 
         void consumeVuln(int tick)
@@ -250,7 +313,8 @@ public class TormentedDemons implements IVariableSpeed
         @Override
         public String toString()
         {
-            return "vulnerableStart: " + String.valueOf(this.vulnerableStart) + " vulnerableFinish: " + String.valueOf(this.vulnerableFinish);
+            return "vulnerableAnimStart: " + String.valueOf(this.vulnerableAnimStart)
+                    + " vulnerableAnimFinish: " + String.valueOf(this.vulnerableAnimFinish);
         }
     }
 
