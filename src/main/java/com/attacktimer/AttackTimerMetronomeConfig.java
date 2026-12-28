@@ -174,6 +174,18 @@ public interface AttackTimerMetronomeConfig extends Config
     }
 
     @ConfigItem(
+        position = 95,
+        keyName = "countUp",
+        name = "Count Up",
+        description = "Count attack cooldown ticks upward instead of downward",
+        section = TICK_NUMBER_SETTINGS
+    )
+    default boolean countUp()
+    {
+        return false;
+    }
+
+    @ConfigItem(
             position = 100,
             keyName = "onlyCountLostTicks",
             name = "Show Lost Attack Ticks",

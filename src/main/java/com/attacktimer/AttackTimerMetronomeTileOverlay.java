@@ -139,6 +139,12 @@ public class AttackTimerMetronomeTileOverlay extends Overlay
         {
             return null;
         }
+        if (config.countUp())
+        {
+            final int ticksElapsed = plugin.getCooldownLength() - ticksRemaining + 1;
+            return String.valueOf(Math.max(1, ticksElapsed));
+        }
+
         return String.valueOf(config.useZeroBasedTickCount() ? ticksRemaining - 1 : ticksRemaining);
     }
 
