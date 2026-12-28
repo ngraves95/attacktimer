@@ -53,6 +53,12 @@ public class Yama implements IStateTracker
     public YamaData yama;
     public boolean inYamaRegion;
     public NPC lastTarget;
+    private final TickCount tickCount;
+
+    public Yama(final TickCount tc)
+    {
+        this.tickCount = tc;
+    }
 
     @Override
     public void onGameTick(Client client, GameTick tick)
@@ -152,36 +158,41 @@ public class Yama implements IStateTracker
         private NPC yama;
         private YamaPhase phase;
         private int phaseChangeCooldown;
-        private Map<NPC, Integer> voidFlares;
+        private Map<NPC, VoidFlareState> voidFlares;
 
         YamaData(NPC yama)
         {
             this.yama = yama;
             this.phase = YamaPhase.P1;
             this.phaseChangeCooldown = 0;
-            this.voidFlares = new HashMap<NPC, Integer>();
+            this.voidFlares = new HashMap<NPC, VoidFlareState>();
         }
 
         public boolean getVoidFlareDead(NPC target)
         {
-            if (!this.voidFlares.containsKey(target))
-            {
-                return false;
-            }
-            return this.voidFlares.get(target) <= 0;
+            final VoidFlareState state = this.voidFlares.get(target);
+            return state != null && state.hp <= 0;
         }
 
         public void dealVoidFlareDamage(NPC target, int damageDealt)
         {
-            if (this.voidFlares.containsKey(target))
+            if (damageDealt <= 0)
             {
-                this.voidFlares.put(target, this.voidFlares.get(target) - damageDealt);
+                return;
             }
-            else
+            final int tick = tickCount.get();
+            VoidFlareState state = this.voidFlares.get(target);
+            if (state == null)
             {
-                final var hp = this.getVoidFlareHp() - damageDealt;
-                this.voidFlares.put(target, hp);
+                state = new VoidFlareState(this.getVoidFlareHp());
+                this.voidFlares.put(target, state);
             }
+            if (tick != state.lastDamageTick)
+            {
+                state.lastDamageTick = tick;
+                state.hpBeforeTick = state.hp;
+            }
+            state.hp = state.hpBeforeTick - damageDealt;
         }
 
         private void determineYamaPhase()
@@ -213,6 +224,22 @@ public class Yama implements IStateTracker
         {
             this.phase = YamaPhase.P1;
             this.voidFlares.clear();
+        }
+    }
+
+    static class VoidFlareState
+    {
+        private int hp;
+        // Speed can be recomputed more than once for the same attack tick (e.g. when the XP drop
+        // arrives inside inPreAttackWindow()), so damage is always applied against the HP before
+        // the first computation on that tick (same pattern as FracturedArchive.zoryaAttackTick).
+        private int lastDamageTick = -1;
+        private int hpBeforeTick;
+
+        VoidFlareState(final int startingHp)
+        {
+            this.hp = startingHp;
+            this.hpBeforeTick = startingHp;
         }
     }
 }
