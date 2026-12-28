@@ -282,10 +282,7 @@ public class RoyalTitansTest extends IntegrationTests
         when(mockedClient.getWorldView(0)).thenReturn(mockedWorldView);
         when(mockedWorldView.getPlane()).thenReturn(mockedPlane);
 
-        // reset stale static state from any other tests - the plugin basically has a singleton design
-        AttackTimerMetronomePlugin.reset();
-
-        // Finally turn the plugin "on"
+        // Finally turn the plugin "on" (startUp resets all instance state)
         underTest.startUp();
 
         // Create the elementals

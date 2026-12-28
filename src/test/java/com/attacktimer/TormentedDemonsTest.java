@@ -130,10 +130,7 @@ public class TormentedDemonsTest extends IntegrationTests
         when(mockedWorldView.getPlane()).thenReturn(mockedPlane);
         // -- NPCs
 
-        // reset stale static state from any other tests - the plugin basically has a singleton design
-        AttackTimerMetronomePlugin.reset();
-
-        // Finally turn the plugin "on"
+        // Finally turn the plugin "on" (startUp resets all instance state)
         underTest.startUp();
 
         // Only spawn the demon once the plugin is on.

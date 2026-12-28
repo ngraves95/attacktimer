@@ -133,7 +133,6 @@ public class AttackTimerMetronomePlugin extends Plugin
 
     public Color CurrentColor = Color.WHITE;
 
-    private Spellbook currentSpellBook = Spellbook.STANDARD;
     private int lastUsedWeaponId = -1;
     private Actor lastTarget = null;
     private boolean trackingLostTicks = false;
@@ -141,8 +140,9 @@ public class AttackTimerMetronomePlugin extends Plugin
     private Map<GameObject, Tile> sailingCannons = new HashMap<GameObject, Tile>();
 
     public int pendingEatDelayTicks = 0;
-    public static final TickCount TC = new TickCount();
-    public static final AttackSpeed ATTACK_SPEED = new AttackSpeed(TC);
+    private TickCount tickCount = new TickCount();
+    private VariableSpeed variableSpeed = new VariableSpeed(tickCount);
+    private AttackSpeed attackSpeed = new AttackSpeed(tickCount, variableSpeed);
 
     private static final int UI_HIDE_DEBOUNCE_TICKS_MAX = 1;
     private static final int ATTACK_DELAY_NONE = 0;
@@ -161,13 +161,9 @@ public class AttackTimerMetronomePlugin extends Plugin
     @Subscribe
     public void onVarbitChanged(final VarbitChanged varbitChanged)
     {
-        if (varbitChanged.getVarbitId() == VarbitID.SPELLBOOK)
-        {
-            currentSpellBook = Spellbook.fromVarbit(varbitChanged.getValue());
-        }
         if (varbitChanged.getVarpId() == VarPlayerID.SA_ENERGY)
         {
-            ATTACK_SPEED.varbitSpecialAttackChanged(varbitChanged.getValue());
+            attackSpeed.varbitSpecialAttackChanged(varbitChanged.getValue());
         }
     }
 
@@ -176,13 +172,13 @@ public class AttackTimerMetronomePlugin extends Plugin
     @Subscribe
     public void onSoundEffectPlayed(final SoundEffectPlayed event)
     {
-        ATTACK_SPEED.onSoundEffectPlayed(client, event);
+        attackSpeed.onSoundEffectPlayed(client, event);
     }
 
     @Subscribe
     protected void onFakeXpDrop(final FakeXpDrop event)
     {
-        if (ATTACK_SPEED.onXpDrop(event))
+        if (attackSpeed.onXpDrop(event))
         {
             if (inPreAttackWindow())
             {
@@ -196,7 +192,7 @@ public class AttackTimerMetronomePlugin extends Plugin
     @Subscribe
     protected void onStatChanged(final StatChanged event)
     {
-        if (ATTACK_SPEED.onXpDrop(event))
+        if (attackSpeed.onXpDrop(event))
         {
             if (inPreAttackWindow())
             {
@@ -210,13 +206,13 @@ public class AttackTimerMetronomePlugin extends Plugin
     @Subscribe
     public void onNpcSpawned(final NpcSpawned npcSpawned)
     {
-        VariableSpeed.onNpcSpawned(client, npcSpawned);
+        variableSpeed.onNpcSpawned(client, npcSpawned);
     };
 
     @Subscribe
     public void onNpcDespawned(final NpcDespawned npcDespawned)
     {
-        VariableSpeed.onNpcDespawned(client, npcDespawned);
+        variableSpeed.onNpcDespawned(client, npcDespawned);
     };
 
     @Subscribe
@@ -261,8 +257,8 @@ public class AttackTimerMetronomePlugin extends Plugin
             // We should always add eat delay
             pendingEatDelayTicks += attackDelay;
         }
-        VariableSpeed.onChatMessage(client, event);
-        pendingEatDelayTicks += VariableSpeed.MAGGOT_KING.onChatMessage(client, message);
+        variableSpeed.onChatMessage(client, event);
+        pendingEatDelayTicks += variableSpeed.maggotKing.onChatMessage(client, message);
     }
 
     private static final Set<Integer> SAILING_CANNON_IDS = new ImmutableSet.Builder<Integer>()
@@ -301,10 +297,16 @@ public class AttackTimerMetronomePlugin extends Plugin
         return configManager.getConfig(AttackTimerMetronomeConfig.class);
     }
 
+    private Spellbook getCurrentSpellbook()
+    {
+        final Spellbook spellbook = Spellbook.fromVarbit(client.getVarbitValue(VarbitID.SPELLBOOK));
+        return spellbook != null ? spellbook : Spellbook.STANDARD;
+    }
+
     private void setAttackDelay()
     {
         final AnimationData curAnimation = AnimationData.fromId(client.getLocalPlayer().getAnimation());
-        attackDelayHoldoffTicks = ATTACK_SPEED.compute(client, curAnimation, currentSpellBook, itemManager, config.debugLogs());
+        attackDelayHoldoffTicks = attackSpeed.compute(client, curAnimation, getCurrentSpellbook(), itemManager, config.debugLogs());
         lastUsedWeaponId = Utils.getWeaponId(client);
     }
 
@@ -400,7 +402,7 @@ public class AttackTimerMetronomePlugin extends Plugin
             switch (attackState)
             {
             case NOT_ATTACKING:
-                ATTACK_SPEED.clearUsingMagic();
+                attackSpeed.clearUsingMagic();
                 // If not previously attacking, this action can result in a queued attack or
                 // an instant attack. If its queued, don't trigger the cooldown yet.
                 if (Attacking.isPlayerAttacking(client, npcManager, sailingCannons))
@@ -431,7 +433,7 @@ public class AttackTimerMetronomePlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick tick)
     {
-        VariableSpeed.onGameTick(client, tick);
+        variableSpeed.onGameTick(client, tick);
         final boolean isAttacking = Attacking.isPlayerAttacking(client, npcManager, sailingCannons);
         switch (attackState)
         {
@@ -477,13 +479,13 @@ public class AttackTimerMetronomePlugin extends Plugin
         // clamp the attackDelayHoldoffTicks at -20, this is so we correctly account for eats even when not
         // attacking, but don't count down forever.
         attackDelayHoldoffTicks = Math.max(-20, attackDelayHoldoffTicks - 1);
-        ATTACK_SPEED.onTick();
+        attackSpeed.onTick();
     }
 
     @Override
     protected void startUp() throws Exception
     {
-        trackingLostTicks = false;
+        resetState();
         overlayManager.add(overlay);
         overlay.setPreferredSize(DEFAULT_SIZE);
         overlayManager.add(barOverlayAboveScene);
@@ -498,8 +500,25 @@ public class AttackTimerMetronomePlugin extends Plugin
         overlayManager.remove(barOverlayAboveScene);
         overlayManager.remove(barOverlayUnderWidgets);
         overlayManager.remove(barOverlayAboveWidgets);
-        attackDelayHoldoffTicks = 0;
+        resetState();
+    }
+
+    private void resetState()
+    {
+        tickPeriod = 0;
+        uiHideDebounceTickCount = 0;
+        attackDelayHoldoffTicks = ATTACK_DELAY_NONE;
+        addedDelayTicks = 0;
+        attackState = AttackState.NOT_ATTACKING;
+        renderedState = AttackState.NOT_ATTACKING;
+        lastUsedWeaponId = -1;
+        lastTarget = null;
         trackingLostTicks = false;
+        pendingEatDelayTicks = 0;
+        sailingCannons.clear();
+        tickCount = new TickCount();
+        variableSpeed = new VariableSpeed(tickCount);
+        attackSpeed = new AttackSpeed(tickCount, variableSpeed);
     }
 
     @VisibleForTesting
@@ -527,14 +546,14 @@ public class AttackTimerMetronomePlugin extends Plugin
         sb.append("tickPeriod: "); sb.append(this.tickPeriod);sb.append(SEPARATOR);
         sb.append("uiHideDebounceTickCount: "); sb.append(this.uiHideDebounceTickCount);sb.append(SEPARATOR);
         sb.append("attackDelayHoldoffTicks: "); sb.append(this.attackDelayHoldoffTicks);sb.append(SEPARATOR);
-        sb.append("dmgDealt: "); sb.append(ATTACK_SPEED.getDmgDealt());sb.append(SEPARATOR);
+        sb.append("dmgDealt: "); sb.append(attackSpeed.getDmgDealt());sb.append(SEPARATOR);
         sb.append("attackState: "); sb.append(this.attackState);sb.append(SEPARATOR);
         sb.append("renderedState: "); sb.append(this.renderedState);sb.append(SEPARATOR);
         sb.append("lastTarget: "); sb.append(this.lastTarget == null ? "null" : this.lastTarget.getName());sb.append("\n");
         sb.append("pendingEatDelayTicks: "); sb.append(this.pendingEatDelayTicks);sb.append(SEPARATOR);
-        sb.append("currentSpellBook: "); sb.append(this.currentSpellBook);sb.append(SEPARATOR);
-        sb.append("soundEffectTick: "); sb.append(ATTACK_SPEED.getSoundEffectTick());sb.append(SEPARATOR);
-        sb.append("soundEffectId: "); sb.append(ATTACK_SPEED.getSoundEffectId());sb.append("\n");
+        sb.append("currentSpellBook: "); sb.append(getCurrentSpellbook());sb.append(SEPARATOR);
+        sb.append("soundEffectTick: "); sb.append(attackSpeed.getSoundEffectTick());sb.append(SEPARATOR);
+        sb.append("soundEffectId: "); sb.append(attackSpeed.getSoundEffectId());sb.append("\n");
         // @formatter:on
         return sb;
     }
@@ -543,7 +562,7 @@ public class AttackTimerMetronomePlugin extends Plugin
 
     public void onRender()
     {
-        final int delta = VariableSpeed.SHADOW_CRASH.onRender(client, config.debugLogs());
+        final int delta = variableSpeed.shadowCrash.onRender(client, config.debugLogs());
 
         // A crash on the last tick of the cooldown can't make the next attack any sooner.
         if (delta != 0 && attackDelayHoldoffTicks > 0)
@@ -556,8 +575,8 @@ public class AttackTimerMetronomePlugin extends Plugin
                 attackState = AttackState.NOT_ATTACKING;
             }
         }
-        if (VariableSpeed.MAGGOT_KING.onRender(client, itemManager, config.debugLogs())
-            || VariableSpeed.DOOM_OF_MOKHAIOTL.onRender(client, itemManager, currentSpellBook, config.debugLogs()))
+        if (variableSpeed.maggotKing.onRender(client, itemManager, config.debugLogs())
+            || variableSpeed.doomOfMokhaiotl.onRender(client, itemManager, getCurrentSpellbook(), config.debugLogs()))
         {
             performAttack();
         }
@@ -595,10 +614,15 @@ public class AttackTimerMetronomePlugin extends Plugin
     }
 
     @VisibleForTesting
-    public static void reset()
+    AttackSpeed getAttackSpeed()
     {
-        TC.reset();
-        ATTACK_SPEED.reset();
+        return attackSpeed;
+    }
+
+    @VisibleForTesting
+    VariableSpeed getVariableSpeed()
+    {
+        return variableSpeed;
     }
 
 }

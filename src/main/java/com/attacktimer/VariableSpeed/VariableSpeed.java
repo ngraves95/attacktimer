@@ -27,11 +27,11 @@ package com.attacktimer.VariableSpeed;
 
 import com.attacktimer.AnimationData;
 import com.attacktimer.AttackProcedure;
-import com.attacktimer.AttackTimerMetronomePlugin;
 import com.attacktimer.Spellbook;
 import com.attacktimer.VariableSpeed.State.IStateTracker;
 import com.attacktimer.VariableSpeed.State.MarkOfDarkness;
 import com.attacktimer.VariableSpeed.State.Teleported;
+import com.attacktimer.VariableSpeed.State.TickCount;
 import com.attacktimer.VariableSpeed.State.Yama;
 import net.runelite.api.Client;
 import net.runelite.api.events.ChatMessage;
@@ -41,107 +41,122 @@ import net.runelite.api.events.NpcSpawned;
 
 public class VariableSpeed
 {
+    private final Yama yama;
+    private final MarkOfDarkness markOfDarkness;
+    private final Teleported teleported;
+
+    // Variable speed that doesn't neatly fit in to the IVariable speed pattern (it's not weapon related
+    // but boss related).
+    public final ShadowCrash shadowCrash;
+    public final MaggotKing maggotKing;
+    public final DoomOfMokhaiotl doomOfMokhaiotl;
+
+    private final IStateTracker[] toTrack;
+    private final IVariableSpeed[] toApply;
+
+    public VariableSpeed(final TickCount tickCount)
+    {
+        this.yama = new Yama();
+        this.markOfDarkness = new MarkOfDarkness();
+        this.teleported = new Teleported(tickCount);
+
+        this.shadowCrash = new ShadowCrash(yama, markOfDarkness, tickCount);
+        this.maggotKing = new MaggotKing(tickCount);
+        this.doomOfMokhaiotl = new DoomOfMokhaiotl(tickCount);
+
+        this.toTrack = new IStateTracker[]{
+            // State tracking, these do not contribute themselves to any variable speed weapon/mechanic but
+            // provide state tracking which is shared across more than one variable speed weapon/mechanic.
+            tickCount,
+            yama,
+            markOfDarkness,
+            teleported,
+        };
+        this.toApply = new IVariableSpeed[]{
+            // Order matters, apply leagues first, then any incremental modifications like rapid, or set
+            // effects.
+            // Then overriding speeds last, which set a speed.
+
+            // Incremental:
+            new BloodMoonSet(),
+            new RapidAttackStyle(),
+            new RedKerisSpec(),
+            new PurgingStaffSpec(yama),
+            new EyeOfAyak(),
+            new FracturedArchive(tickCount, teleported),
+            new TormentedDemons(tickCount),
+            new RoyalTitans(),
+
+            // Overriding modifiers:
+            new Amoxliatl(),
+            new Scurrius(),
+            new TombsOfAmascut(),
+            doomOfMokhaiotl,
+        };
+    }
+
     /**
-     * computeSpeed will forward the client, animation data and current weapon speed to all the known
+     * compute will forward the client, animation data and current weapon speed to all the known
      * classes which can affect the base speed of a weapon. See implementations of IVariableSpeed.
      */
-    public static int compute(final Client client, final AnimationData curAnimation, final AttackProcedure atkType,
-            final Spellbook spellbook, final int damageDealt, final int lastSpecDelta, final int specChangedTick, final int baseSpeed)
+    public int compute(final Client client, final AnimationData curAnimation, final AttackProcedure atkType,
+            final Spellbook spellbook, final int damageDealt, final int lastSpecDelta, final int specChangedTick,
+            final int baseSpeed)
     {
         int newSpeed = baseSpeed;
-        for (final IVariableSpeed i : TO_APPLY)
+        for (final IVariableSpeed i : toApply)
         {
-            newSpeed = i.apply(client, curAnimation, atkType, spellbook, damageDealt, lastSpecDelta, specChangedTick, baseSpeed, newSpeed);
+            newSpeed = i.apply(client, curAnimation, atkType, spellbook, damageDealt, lastSpecDelta, specChangedTick,
+                    baseSpeed, newSpeed);
         }
         return newSpeed;
     }
 
-    public static void onGameTick(final Client client, final GameTick tick)
+    public void onGameTick(final Client client, final GameTick tick)
     {
-        for (final IStateTracker i : TO_TRACK)
+        for (final IStateTracker i : toTrack)
         {
             i.onGameTick(client, tick);
         }
-        for (final IStateTracker i : TO_APPLY)
+        for (final IStateTracker i : toApply)
         {
             i.onGameTick(client, tick);
         }
     }
 
-    public static void onChatMessage(final Client client, final ChatMessage event)
+    public void onChatMessage(final Client client, final ChatMessage event)
     {
-        for (final IStateTracker i : TO_TRACK)
+        for (final IStateTracker i : toTrack)
         {
             i.onChatMessage(client, event);
         }
-        for (final IStateTracker i : TO_APPLY)
+        for (final IStateTracker i : toApply)
         {
             i.onChatMessage(client, event);
         }
     }
 
-    public static void onNpcSpawned(final Client client, final NpcSpawned npcSpawned)
+    public void onNpcSpawned(final Client client, final NpcSpawned npcSpawned)
     {
-        for (final IStateTracker i : TO_TRACK)
+        for (final IStateTracker i : toTrack)
         {
             i.onNpcSpawned(client, npcSpawned);
         }
-        for (final IStateTracker i : TO_APPLY)
+        for (final IStateTracker i : toApply)
         {
             i.onNpcSpawned(client, npcSpawned);
         }
     }
 
-    public static void onNpcDespawned(final Client client, final NpcDespawned npcDespawned)
+    public void onNpcDespawned(final Client client, final NpcDespawned npcDespawned)
     {
-        for (final IStateTracker i : TO_TRACK)
+        for (final IStateTracker i : toTrack)
         {
             i.onNpcDespawned(client, npcDespawned);
         }
-        for (final IStateTracker i : TO_APPLY)
+        for (final IStateTracker i : toApply)
         {
             i.onNpcDespawned(client, npcDespawned);
         }
     }
-
-    private static final Yama YAMA = new Yama();
-    private static final MarkOfDarkness MARK_OF_DARKNESS = new MarkOfDarkness();
-    private static final Teleported TELEPORTED = new Teleported(AttackTimerMetronomePlugin.TC);
-
-    // Variable speed that doesn't neatly fit in to the IVariable speed pattern (it's not weapon related
-    // but boss related).
-    public static final ShadowCrash SHADOW_CRASH = new ShadowCrash(YAMA, MARK_OF_DARKNESS, AttackTimerMetronomePlugin.TC);
-    public static final MaggotKing MAGGOT_KING = new MaggotKing(AttackTimerMetronomePlugin.TC);
-    public static final DoomOfMokhaiotl DOOM_OF_MOKHAIOTL = new DoomOfMokhaiotl(AttackTimerMetronomePlugin.TC);
-
-    private static final IStateTracker[] TO_TRACK = {
-        // State tracking, these do not contribute themselves to any variable speed weapon/mechanic but
-        // provide state tracking which is shared across more than one variable speed weapon/mechanic.
-        AttackTimerMetronomePlugin.TC,
-        YAMA,
-        MARK_OF_DARKNESS,
-        TELEPORTED,
-    };
-    private static final IVariableSpeed[] TO_APPLY = {
-        // Order matters, apply leagues first, then any incremental modifications like rapid, or set
-        // effects.
-        // Then overriding speeds last, which set a speed.
-
-        // Incremental:
-        new BloodMoonSet(),
-        new RapidAttackStyle(),
-        new RedKerisSpec(),
-        new PurgingStaffSpec(YAMA),
-        new EyeOfAyak(),
-        new FracturedArchive(AttackTimerMetronomePlugin.TC, TELEPORTED),
-        new TormentedDemons(AttackTimerMetronomePlugin.TC),
-        new RoyalTitans(),
-
-        // Overriding modifiers:
-        new Amoxliatl(),
-        new Scurrius(),
-        new TombsOfAmascut(),
-        DOOM_OF_MOKHAIOTL,
-    };
-
 }
