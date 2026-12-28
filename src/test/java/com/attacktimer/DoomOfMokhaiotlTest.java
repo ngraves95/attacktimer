@@ -145,9 +145,6 @@ public class DoomOfMokhaiotlTest extends IntegrationTests
     {
         CombatScenario s = new CombatScenario(mockedClient, mockedItemManager, mockedNpcManager, underTest);
         s.regions(DOOM_DELVE_1);
-        // Advance past tick 30: DoomOfMokhaiotl initializes shieldConsumed = -1, so
-        // TickCount.isWithinNTicks(-1, 30) is true for ticks 0..29 (fixed in a follow-up commit).
-        s.ticks(30);
         NPC doom = s.mockNpc(NpcID.DOM_BOSS, "Doom of Mokhaiotl");
         when(doom.getAnimation()).thenReturn(AnimationID.DOM_BEAM_CHARGE_LOOP);
 
@@ -182,6 +179,19 @@ public class DoomOfMokhaiotlTest extends IntegrationTests
                 .playerAnim(AnimationData.MELEE_SCIM_SLASH)
                 .render();
         assertEquals(6, underTest.attackDelayHoldoffTicks);
+
+        // Once the 30-tick debounce expires (tick 32), melee shield punish triggers again
+        s.clearAnim().ticks(30);
+        s.equip(ItemID.TUMEKENS_SHADOW, 5).playerAnim(AnimationData.MAGIC_TUMEKENS_SHADOW).tick();
+        s.markRendered();
+        assertEquals(4, underTest.attackDelayHoldoffTicks);
+        s.equip(ItemID.SWIFT_BLADE, 3)
+                .weaponCategoryId(WeaponType.SLASH_SWORD.ordinal())
+                .attackStyleIndex(0)
+                .playerAnim(AnimationData.MELEE_SCIM_SLASH)
+                .render();
+        assertEquals(3, underTest.tickPeriod);
+        assertEquals(3, underTest.attackDelayHoldoffTicks);
     }
 
     @Test

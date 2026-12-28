@@ -70,6 +70,10 @@ public class StateTrackersTest
         TickCount tc = new TickCount();
         Client client = mock(Client.class);
         assertEquals(0, tc.get());
+        // Valid tick 0 still matches, while negative sentinels (-1) never match
+        assertTrue(tc.isWithinNTicks(0, 1));
+        assertFalse(tc.isWithinNTicks(-1, 1));
+        assertFalse(tc.isWithinNTicks(-1, 30));
 
         for (int i = 0; i < 5; i++)
         {
@@ -83,10 +87,12 @@ public class StateTrackersTest
         assertTrue(tc.isWithinNTicks(3, 2));
         assertFalse(tc.isWithinNTicks(2, 2));
         assertFalse(tc.isWithinNTicks(6, 2));
+        assertFalse(tc.isWithinNTicks(-1, 30));
 
         tc.reset();
         assertEquals(0, tc.get());
         assertEquals(160, tc.cyclesSinceTick(client));
+        assertFalse(tc.isWithinNTicks(-1, 1));
     }
 
     @Test
