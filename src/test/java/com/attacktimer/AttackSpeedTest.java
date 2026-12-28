@@ -137,4 +137,38 @@ public class AttackSpeedTest extends IntegrationTests
         attackSpeed.clearUsingMagic();
         assertFalse(attackSpeed.isUsingMagic());
     }
+
+    @Test
+    public void starterStaffUnknownAnimationDoesNotThrowNpeAndAttacksAtFourTicks() throws Exception
+    {
+        CombatScenario s = new CombatScenario(mockedClient, mockedItemManager, mockedNpcManager, underTest);
+        AttackSpeed attackSpeed = underTest.getAttackSpeed();
+
+        // End-to-end through onGameTick with DEADMAN_STARTER_STAFF (animations == null in PoweredStaves)
+        s.equip(ItemID.DEADMAN_STARTER_STAFF)
+                .playerAnim(AnimationData.MAGIC_STANDARD_STRIKE_BOLT_BLAST_STAFF)
+                .tick();
+        assertEquals(4, underTest.tickPeriod);
+        assertTrue(attackSpeed.isUsingMagic());
+
+        // Second starter staff ID (DEADMAN_APOCALYPSE_STAFF)
+        s.clearAnim().ticks(4);
+        s.equip(ItemID.DEADMAN_APOCALYPSE_STAFF)
+                .playerAnim(AnimationData.MAGIC_STANDARD_WAVE_STAFF)
+                .tick();
+        assertEquals(4, underTest.tickPeriod);
+        assertTrue(attackSpeed.isUsingMagic());
+
+        // Null animation does not match getPoweredStaves and falls back cleanly to weapon speed
+        s.equip(ItemID.DEADMAN_STARTER_STAFF, 4);
+        assertEquals(4, attackSpeed.compute(
+                mockedClient, null, Spellbook.STANDARD, mockedItemManager, false));
+        assertFalse(attackSpeed.isUsingMagic());
+
+        // Known-animation powered staff (5t melee) with non-matching melee animation falls back to melee speed
+        s.equip(ItemID.NIGHTMARE_STAFF_HARMONISED, 5);
+        assertEquals(5, attackSpeed.compute(
+                mockedClient, AnimationData.MELEE_STAFF_CRUSH_3, Spellbook.STANDARD, mockedItemManager, false));
+        assertFalse(attackSpeed.isUsingMagic());
+    }
 }

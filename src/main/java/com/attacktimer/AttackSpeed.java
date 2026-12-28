@@ -92,7 +92,7 @@ public class AttackSpeed
         final PoweredStaves stave = PoweredStaves.getPoweredStaves(weaponId, curAnimation);
         final var specDelta = Utils.getLastDelta(specialPercentageEvents);
         dmgDealt = damage.compute(tickCount);
-        if (stave != null && stave.getAnimations().contains(curAnimation))
+        if (stave != null && (stave.getAnimations() == null || stave.getAnimations().contains(curAnimation)))
         {
             isUsingMagic = true;
             // We are currently dealing with a staves in which case we can make decisions based on the
