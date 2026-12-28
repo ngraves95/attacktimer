@@ -123,7 +123,7 @@ public class AttackTimerMetronomePlugin extends Plugin
 
     private int uiHideDebounceTickCount = 0;
     public int attackDelayHoldoffTicks = ATTACK_DELAY_NONE;
-    private int addedDelayTicks = 0; 
+    private int addedDelayTicks = 0;
 
     public AttackState attackState = AttackState.NOT_ATTACKING;
     // The state of the renderer, will lag a few cycles behind the plugin's state. "cycles" in this comment
@@ -312,7 +312,7 @@ public class AttackTimerMetronomePlugin extends Plugin
     private void performAttack()
     {
         attackState = AttackState.DELAYED_FIRST_TICK;
-        addedDelayTicks = 0; 
+        addedDelayTicks = 0;
         setAttackDelay();
         tickPeriod = attackDelayHoldoffTicks;
         uiHideDebounceTickCount = UI_HIDE_DEBOUNCE_TICKS_MAX;
