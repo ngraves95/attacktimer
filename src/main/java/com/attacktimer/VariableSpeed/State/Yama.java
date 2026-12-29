@@ -90,14 +90,18 @@ public class Yama implements IStateTracker
         {
             return;
         }
-        if (yama != null)
+        final NPC npc = npcSpawned.getNpc();
+        if (npc.getId() != NpcID.YAMA)
         {
             return;
         }
-        final NPC npc = npcSpawned.getNpc();
-        if (npc.getId() == NpcID.YAMA)
+        if (yama == null)
         {
             yama = new YamaData(npc);
+        }
+        else
+        {
+            yama.yama = npc;
         }
     }
 

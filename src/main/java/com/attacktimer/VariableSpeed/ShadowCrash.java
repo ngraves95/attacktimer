@@ -47,6 +47,8 @@ public class ShadowCrash
     private static final int FIREBALL_ID = 3262;
     // The unit of a LocalPoint is 1/128th of a tile
     private static final int TILE = 128;
+    // Half a game tick, in client cycles.
+    private static final int HALF_TICK = 15;
 
     // Each fireball is 3 tiles apart when vertical or horizontal, diagonal are shorter. See
     // shadowCrash.png.
@@ -68,6 +70,10 @@ public class ShadowCrash
 
     // when was the speed up consumed in ticks
     private int consumed = -1;
+    // a speed up has been seen but not applied to the cooldown yet
+    private boolean pending = false;
+    // the pending speed up belongs to the next game tick rather than the current one
+    private boolean waitForTick = false;
     private Map<LocalPoint, GraphicsObject> fireballs;
     private ArrayList<FireballLine> lines;
     private WorldPoint player;
@@ -89,11 +95,12 @@ public class ShadowCrash
     //
     // This function will adjust the attackDelayHoldoffTicks if the player successfully dodges the shadowcrash
     // in the sweet spot.
-    public int onRender(final Client client, final int attackDelayHoldoffTicks, final boolean isUsingMagic, final boolean debugLogs)
+    public int onRender(final Client client, final boolean debugLogs)
     {
         // if mark of darkness isn't active then no speed up can be gained.
         if (!yama.inYamaRegion || yama.phase() != YamaPhase.P3 || !mod.isActive())
         {
+            pending = false;
             return 0;
         }
         if (!tickCount.isWithinNTicks(consumed, 2) && shadowCrashSweetSpot(client))
@@ -101,20 +108,23 @@ public class ShadowCrash
             // the player is in the sweet spot with MoD active so the cooldown of whatever they used is now
             // improved by a tick.
             consumed = tickCount.get();
-            // theres a bug/feature in the yama mechanic, if you are using a mage weapon then the speed up
-            // doesn't apply if the global cooldown is 1 or less. It might also affect range but no-one uses
-            // that at yama so IDC. Another reason to prefer melee P3.
-            if (attackDelayHoldoffTicks <= 1 && isUsingMagic)
-            {
-                if (debugLogs)
-                {
-                    log.debug("shadowCrash success, but magic and low CD");
-                }
-                return 0;
-            }
+            pending = true;
+            // The fireball often reaches its crash frame slightly before the game tick it crashes on. If the
+            // player attacks on that same tick then it's the new cooldown which is sped up, so wait for the
+            // tick (and any attack) to be processed first.
+            waitForTick = tickCount.cyclesSinceTick(client) > HALF_TICK;
             if (debugLogs)
             {
-                log.debug("shadowCrash success");
+                log.debug("shadowCrash seen, tick: {} cyclesSinceTick: {} waitForTick: {}", consumed,
+                        tickCount.cyclesSinceTick(client), waitForTick);
+            }
+        }
+        if (pending && (!waitForTick || tickCount.get() != consumed))
+        {
+            pending = false;
+            if (debugLogs)
+            {
+                log.debug("shadowCrash success, tick: {}", tickCount.get());
             }
             return -1;
         }
