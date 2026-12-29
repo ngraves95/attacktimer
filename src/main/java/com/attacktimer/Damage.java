@@ -111,6 +111,17 @@ public class Damage
     }
 
     @VisibleForTesting
+    int getHpExpHistorySize()
+    {
+        return hpExpEarned.size();
+    }
+
+    @VisibleForTesting
+    int getTickHistorySize()
+    {
+        return hpExpEarnedTickCount.size();
+    }
+
     public void reset()
     {
         hpExpEarned.clear();

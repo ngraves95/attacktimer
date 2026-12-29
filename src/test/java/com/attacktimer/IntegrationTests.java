@@ -25,10 +25,10 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.inject.Guice;
@@ -36,12 +36,10 @@ import com.google.inject.Inject;
 import com.google.inject.testing.fieldbinder.Bind;
 import com.google.inject.testing.fieldbinder.BoundFieldModule;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.EnumSet;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
@@ -56,13 +54,12 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.NPCManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import org.junit.Before;
-import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 @RunWith(MockitoJUnitRunner.class)
-public class IntegrationTests
+public abstract class IntegrationTests
 {
     @Mock
     @Bind
@@ -78,7 +75,15 @@ public class IntegrationTests
 
     @Mock
     @Bind
-    protected AttackTimerBarOverlay mockedBarOverlay;
+    protected AttackTimerBarOverlayAboveScene mockedBarOverlayAboveScene;
+
+    @Mock
+    @Bind
+    protected AttackTimerBarOverlayUnderWidgets mockedBarOverlayUnderWidgets;
+
+    @Mock
+    @Bind
+    protected AttackTimerBarOverlayAboveWidgets mockedBarOverlayAboveWidgets;
 
     @Mock
     @Bind
@@ -109,40 +114,40 @@ public class IntegrationTests
     {
         // Create player
         Player mockedPlayer = mock(Player.class);
-        when(mockedPlayer.getAnimation()).thenReturn(NO_ANIMATION);
+        lenient().when(mockedPlayer.getAnimation()).thenReturn(NO_ANIMATION);
 
         // Create the enemy
         NPC mockedTarget = mock(NPC.class);
         NPCComposition mockedCompositions = mock(NPCComposition.class);
-        when(mockedTarget.getComposition()).thenReturn(mockedCompositions);
+        lenient().when(mockedTarget.getComposition()).thenReturn(mockedCompositions);
         int mockedNpcId = 0xFFFF;
-        when(mockedTarget.getId()).thenReturn(mockedNpcId);
-        when(mockedTarget.getName()).thenReturn("mockedNpc");
+        lenient().when(mockedTarget.getId()).thenReturn(mockedNpcId);
+        lenient().when(mockedTarget.getName()).thenReturn("mockedNpc");
         String[] actions = {
                 "Attack", "Examine",
         };
-        when(mockedCompositions.getActions()).thenReturn(actions);
-        when(mockedNpcManager.getHealth(mockedNpcId)).thenReturn(1);
+        lenient().when(mockedCompositions.getActions()).thenReturn(actions);
+        lenient().when(mockedNpcManager.getHealth(mockedNpcId)).thenReturn(1);
 
         // set the player as "attacking" the NPC
-        when(mockedClient.getLocalPlayer()).thenReturn(mockedPlayer);
-        when(mockedPlayer.getInteracting()).thenReturn(mockedTarget);
+        lenient().when(mockedClient.getLocalPlayer()).thenReturn(mockedPlayer);
+        lenient().when(mockedPlayer.getInteracting()).thenReturn(mockedTarget);
 
         // need some extra mocks to stop the plugin running into an exception on the
         // client APIs
         // -- Mock World
         WorldView mockedWorldView = mock(WorldView.class);
-        when(mockedClient.getTopLevelWorldView()).thenReturn(mockedWorldView);
-        when(mockedClient.getWorldView(0)).thenReturn(mockedWorldView);
+        lenient().when(mockedClient.getTopLevelWorldView()).thenReturn(mockedWorldView);
+        lenient().when(mockedClient.getWorldView(0)).thenReturn(mockedWorldView);
         int mockedPlane = 0;
-        when(mockedWorldView.getPlane()).thenReturn(mockedPlane);
+        lenient().when(mockedWorldView.getPlane()).thenReturn(mockedPlane);
         LocalPoint localPoint = new LocalPoint(0, 0, mockedPlane);
-        when(mockedPlayer.getLocalLocation()).thenReturn(localPoint);
+        lenient().when(mockedPlayer.getLocalLocation()).thenReturn(localPoint);
         // -- NPCs
         // -- Attack Styles
         EnumComposition mockedWeaponEnum = mock(EnumComposition.class);
-        when(mockedClient.getEnum(EnumID.WEAPON_STYLES)).thenReturn(mockedWeaponEnum);
-        when(mockedWeaponEnum.getIntValue(0)).thenReturn(-1); // blue-moon-spear mock
+        lenient().when(mockedClient.getEnum(EnumID.WEAPON_STYLES)).thenReturn(mockedWeaponEnum);
+        lenient().when(mockedWeaponEnum.getIntValue(0)).thenReturn(-1); // blue-moon-spear mock
 
         // Finally turn the plugin "on" (startUp resets all instance state)
         underTest.startUp();
@@ -152,13 +157,13 @@ public class IntegrationTests
     protected void setNPCMock(NPC npc, int mockedNpcId)
     {
         NPCComposition mockedCompositions = mock(NPCComposition.class);
-        when(npc.getComposition()).thenReturn(mockedCompositions);
-        when(npc.getId()).thenReturn(mockedNpcId);
+        lenient().when(npc.getComposition()).thenReturn(mockedCompositions);
+        lenient().when(npc.getId()).thenReturn(mockedNpcId);
         String[] actions = {
                 "Attack", "Examine",
         };
-        when(mockedCompositions.getActions()).thenReturn(actions);
-        when(mockedNpcManager.getHealth(mockedNpcId)).thenReturn(1);
+        lenient().when(mockedCompositions.getActions()).thenReturn(actions);
+        lenient().when(mockedNpcManager.getHealth(mockedNpcId)).thenReturn(1);
     }
 
     protected void performStateVerificationOrUpdate(ByteArrayDataOutput channel, Path path) throws IOException
@@ -168,15 +173,14 @@ public class IntegrationTests
         {
         case NONE:
             // We verify that the file on disk/repo are the same as the one generated
-            var expectedBytes = Files.readAllBytes(path);
-            assertArrayEquals(expectedBytes, actualBytes);
+            var expected = Files.readString(path, StandardCharsets.UTF_8);
+            var actual = new String(actualBytes, StandardCharsets.UTF_8);
+            assertEquals("Golden state mismatch for " + path, expected, actual);
             return;
         case ALL:
-            // Write the generated one to disk
-            try (var file = Files.newByteChannel(path, EnumSet.of(StandardOpenOption.CREATE, StandardOpenOption.WRITE)))
-            {
-                file.write(ByteBuffer.wrap(actualBytes));
-            }
+            // Write the generated one to disk, truncating any previous trailing bytes
+            Files.write(path, actualBytes, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                    StandardOpenOption.TRUNCATE_EXISTING);
             fail("Updated file: " + path);
             return;
         default:
@@ -244,15 +248,6 @@ public class IntegrationTests
 
     private static final byte[] PREFIX = "[TEST MESSAGE] ".getBytes(StandardCharsets.UTF_8);
     private static final byte[] SUFFIX = "\n".getBytes(StandardCharsets.UTF_8);
-
-    // This needs at least one public test to keep mockito happy but having real tests in this file would
-    // result in any future test which extends this test class also having to run and make that test pass.
-    //
-    // This does cause test inflation in that the summary will make it look like we have more tests than we
-    // really do, but I don't have a nicer way to not repeat all the injector boiler plate.
-    @Test
-    public void noTest()
-    {}
 
     protected class bounds
     {

@@ -25,6 +25,7 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +48,7 @@ public class EatTest extends IntegrationTests
         when(mockedPlayer.getAnimation()).thenReturn(AnimationData.MELEE_GENERIC_SLASH.animationId);
         underTest.onGameTick(new GameTick());
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(3, underTest.attackDelayHoldoffTicks);
+        assertEquals(3, underTest.attackDelayHoldoffTicks);
         String[] fastFoodsToTest = {
                 // NOTE case sensitivity here is import this should reflect in-game so that the plugin is resilient
                 // to mixed casing
@@ -64,7 +65,7 @@ public class EatTest extends IntegrationTests
                     0);
             underTest.onChatMessage(chatMessage);
             curEatDelayTicks += 3;
-            assertSame(curEatDelayTicks, underTest.pendingEatDelayTicks);
+            assertEquals(curEatDelayTicks, underTest.pendingEatDelayTicks);
         }
 
         for (String food : fastFoodsToTest)
@@ -73,11 +74,68 @@ public class EatTest extends IntegrationTests
                     0);
             underTest.onChatMessage(chatMessage);
             curEatDelayTicks += 2;
-            assertSame(curEatDelayTicks, underTest.pendingEatDelayTicks);
+            assertEquals(curEatDelayTicks, underTest.pendingEatDelayTicks);
         }
         // We don't care about this output for the test but want the mock to be happy this test is actually
         // fetching the state.
         ByteArrayDataOutput channel = ByteStreams.newDataOutput();
         underTest.writeState(channel);
+    }
+
+    @Test
+    public void slowFoodBarbarianPotionsWineAndCaseInsensitiveMultiline() throws Exception
+    {
+        pluginMockSetup();
+
+        // Stymphike tartare (4 tick slow food)
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                "Your stomach doesn't like it... but it heals some health.", "", 0));
+        assertEquals(4, underTest.pendingEatDelayTicks);
+
+        // Case-insensitive match (locks in fix for bitwise | on Pattern flags)
+        underTest.pendingEatDelayTicks = 0;
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                "YOUR STOMACH DOESN'T LIKE IT... BUT IT HEALS SOME HEALTH.", "", 0));
+        assertEquals(4, underTest.pendingEatDelayTicks);
+
+        // Multiline match
+        underTest.pendingEatDelayTicks = 0;
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                "Some prefix line\nyou eat the shark.", "", 0));
+        assertEquals(3, underTest.pendingEatDelayTicks);
+
+        // Barbarian potion (3 tick)
+        underTest.pendingEatDelayTicks = 0;
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                "You drink the lumpy potion.", "", 0));
+        assertEquals(3, underTest.pendingEatDelayTicks);
+
+        // Jug of wine (3 tick)
+        underTest.pendingEatDelayTicks = 0;
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                "You drink the wine.", "", 0));
+        assertEquals(3, underTest.pendingEatDelayTicks);
+
+        // Fast gnome foods (2 tick each)
+        String[] gnomeFoods = {
+            "worm hole", "tangled toads legs", "veg ball", "chocolate bomb",
+            "worm crunchies", "toad crunchies", "choc chip crunchies", "spicy crunchies",
+            "fruit batta", "cheese and tomato batta", "toad batta", "vegetable batta", "worm batta",
+        };
+        for (String gnomeFood : gnomeFoods)
+        {
+            underTest.pendingEatDelayTicks = 0;
+            underTest.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "",
+                    "You eat the " + gnomeFood + ".", "", 0));
+            assertEquals("Expected 2t fast eat for " + gnomeFood, 2, underTest.pendingEatDelayTicks);
+        }
+
+        // Non-eat messages must not add delay
+        underTest.pendingEatDelayTicks = 0;
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "",
+                "Someone says: You eat the shark.", "", 0));
+        underTest.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "",
+                "You drink some of your super combat potion.", "", 0));
+        assertEquals(0, underTest.pendingEatDelayTicks);
     }
 }

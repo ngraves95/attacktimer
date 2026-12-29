@@ -25,6 +25,7 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -147,7 +148,7 @@ public class RoyalTitansTest extends IntegrationTests
         onGameTick(channel);
 
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(expected, underTest.attackDelayHoldoffTicks);
+        assertEquals(expected, underTest.attackDelayHoldoffTicks);
     }
 
     @Test
@@ -251,7 +252,7 @@ public class RoyalTitansTest extends IntegrationTests
         onGameTick(channel);
 
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(expected, underTest.attackDelayHoldoffTicks);
+        assertEquals(expected, underTest.attackDelayHoldoffTicks);
 
         // clean up:
         for (final var elemental : iceElementals)
@@ -286,6 +287,8 @@ public class RoyalTitansTest extends IntegrationTests
         underTest.startUp();
 
         // Create the elementals
+        iceElementals.clear();
+        fireElementals.clear();
         for (int i = 0; i < 3; i++)
         {
             final var ice = mock(NPC.class);
