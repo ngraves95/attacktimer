@@ -233,7 +233,6 @@ public class AttackTimerMetronomePlugin extends Plugin
     {
         if (event.getGroup().equals("attacktimermetronome"))
         {
-            attackDelayHoldoffTicks = 0;
             trackingLostTicks = false;
         }
     }
@@ -544,9 +543,10 @@ public class AttackTimerMetronomePlugin extends Plugin
 
     public void onRender()
     {
-        final int delta = VariableSpeed.SHADOW_CRASH.onRender(client, attackDelayHoldoffTicks, ATTACK_SPEED.isUsingMagic(), config.debugLogs());
+        final int delta = VariableSpeed.SHADOW_CRASH.onRender(client, config.debugLogs());
 
-        if (delta != 0)
+        // A crash on the last tick of the cooldown can't make the next attack any sooner.
+        if (delta != 0 && attackDelayHoldoffTicks > 0)
         {
             logStateTrace("onRender");
             attackDelayHoldoffTicks += delta;

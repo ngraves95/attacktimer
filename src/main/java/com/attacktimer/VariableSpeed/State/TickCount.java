@@ -35,6 +35,8 @@ import net.runelite.api.events.GameTick;
 public class TickCount implements IStateTracker
 {
     private int tickCount = 0;
+    // the client.getGameCycle() (20ms each, 30 per tick) at which the last game tick happened
+    private int lastTickCycle = 0;
 
     public int get()
     {
@@ -45,6 +47,15 @@ public class TickCount implements IStateTracker
     public void onGameTick(Client client, GameTick tick)
     {
         tickCount++;
+        lastTickCycle = client.getGameCycle();
+    }
+
+    /**
+     * cyclesSinceTick returns how many client cycles (20ms each, 30 per tick) have passed since the last game tick.
+     */
+    public int cyclesSinceTick(final Client client)
+    {
+        return client.getGameCycle() - lastTickCycle;
     }
 
     /**
@@ -64,5 +75,6 @@ public class TickCount implements IStateTracker
     public void reset()
     {
         tickCount = 0;
+        lastTickCycle = 0;
     }
 }
