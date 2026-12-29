@@ -33,6 +33,8 @@ import com.attacktimer.VariableSpeed.State.MarkOfDarkness;
 import com.attacktimer.VariableSpeed.State.Teleported;
 import com.attacktimer.VariableSpeed.State.TickCount;
 import com.attacktimer.VariableSpeed.State.Yama;
+import com.google.common.annotations.VisibleForTesting;
+import java.time.Clock;
 import net.runelite.api.Client;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
@@ -158,5 +160,11 @@ public class VariableSpeed
         {
             i.onNpcDespawned(client, npcDespawned);
         }
+    }
+
+    @VisibleForTesting
+    public void setMarkOfDarknessClock(final Clock clock)
+    {
+        markOfDarkness.setClock(clock);
     }
 }

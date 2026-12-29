@@ -25,8 +25,18 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.Properties;
+import net.runelite.client.config.ConfigItem;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.slf4j.helpers.MessageFormatter;
@@ -57,6 +67,57 @@ public class EnumTests
         {
             System.out.print(a.toString() + ", ");
         }
+        System.out.println("\n===== Spellbook =====");
+        for (Spellbook s : Spellbook.values())
+        {
+            System.out.print(s.toString() + ", ");
+        }
+    }
+
+    @Test
+    public void spellbookAndSoundDataLookups()
+    {
+        assertEquals(Spellbook.STANDARD, Spellbook.fromVarbit(0));
+        assertEquals(Spellbook.ANCIENT, Spellbook.fromVarbit(1));
+        assertEquals(Spellbook.LUNAR, Spellbook.fromVarbit(2));
+        assertEquals(Spellbook.ARCEUUS, Spellbook.fromVarbit(3));
+        assertNull(Spellbook.fromVarbit(99));
+
+        assertTrue(CastingSoundData.isCastingSound(171));
+        assertEquals(Spellbook.ANCIENT, CastingSoundData.getSpellBookFromId(171));
+        assertFalse(CastingSoundData.isCastingSound(-1));
+        assertNull(CastingSoundData.getSpellBookFromId(-1));
+    }
+
+    @Test
+    public void animationDataMetadataAndBlocklistConsistency()
+    {
+        assertTrue(AnimationData.RANGED_SHORTBOW.isStandardBowAttack());
+        assertTrue(AnimationData.RANGED_VENATOR_BOW.isStandardBowAttack());
+        assertFalse(AnimationData.RANGED_RUNE_CROSSBOW.isStandardBowAttack());
+
+        assertTrue(AnimationData.EAT_FOOD_OR_POTION.isBlockListAnimation());
+        assertTrue(AnimationData.isBlockListAnimation(AnimationData.HIGH_ALCH.animationId));
+        assertFalse(AnimationData.MELEE_ABYSSAL_WHIP.isBlockListAnimation());
+
+        assertTrue(AnimationData.isManualCasting(AnimationData.MAGIC_STANDARD_SURGE));
+        assertFalse(AnimationData.isManualCasting(AnimationData.MAGIC_EYE_OF_AYAK));
+        assertFalse(AnimationData.isManualCasting(null));
+    }
+
+    @Test
+    public void pluginVersionInPropertiesMatchesConfigPanel() throws Exception
+    {
+        Properties props = new Properties();
+        try (InputStream in = Files.newInputStream(Paths.get("runelite-plugin.properties")))
+        {
+            props.load(in);
+        }
+        String propertiesVersion = props.getProperty("version");
+        Method versionMethod = AttackTimerMetronomeConfig.class.getMethod("version");
+        ConfigItem item = versionMethod.getAnnotation(ConfigItem.class);
+        assertTrue("Config version label '" + item.name() + "' should end with v" + propertiesVersion,
+                item.name().endsWith("v" + propertiesVersion));
     }
 
     @Ignore("Only for reporting purposes")

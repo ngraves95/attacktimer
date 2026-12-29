@@ -25,6 +25,7 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
@@ -70,7 +71,7 @@ public class BasicTests extends IntegrationTests
 
         writeTestMessage("3. Check that the plugin has registered the attack", channel);
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+        assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
 
         // clear the animation
         when(mockedPlayer.getAnimation()).thenReturn(NO_ANIMATION);
@@ -83,7 +84,7 @@ public class BasicTests extends IntegrationTests
             when(mockedClient.getTickCount()).thenReturn(tick);
             onGameTick(channel);
             assertSame(AttackState.DELAYED, underTest.attackState);
-            assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+            assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
         }
 
         writeTestMessage("5. Check that the plugin is back to a waiting state and it still counts down", channel);
@@ -124,7 +125,7 @@ public class BasicTests extends IntegrationTests
 
         writeTestMessage("3. Check that the plugin has registered the attack", channel);
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+        assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
 
         when(mockedPlayer.getAnimation()).thenReturn(NO_ANIMATION);
         underTest.writeState(channel);
@@ -133,7 +134,7 @@ public class BasicTests extends IntegrationTests
         ChatMessage chatMessage = new ChatMessage(null, ChatMessageType.SPAM, "", "You eat the shark.", "", 0);
         underTest.onChatMessage(chatMessage);
         // the plugin wont apply the delay directly it waits until the next game tick
-        assertSame(3, underTest.pendingEatDelayTicks);
+        assertEquals(3, underTest.pendingEatDelayTicks);
         // Should still be same state
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
         underTest.writeState(channel);
@@ -143,14 +144,14 @@ public class BasicTests extends IntegrationTests
         atkSpeed += 2;
         onGameTick(channel);
         assertSame(AttackState.DELAYED, underTest.attackState);
-        assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+        assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
 
         // Note that this is essentially a "double" eat test.
         writeTestMessage("Perform a fast eat", channel);
         chatMessage = new ChatMessage(null, ChatMessageType.SPAM, "", "You eat the halibut.", "", 0);
         underTest.onChatMessage(chatMessage);
         // the plugin wont apply the delay directly it waits until the next game tick
-        assertSame(2, underTest.pendingEatDelayTicks);
+        assertEquals(2, underTest.pendingEatDelayTicks);
         // Should still be same state
         assertSame(AttackState.DELAYED, underTest.attackState);
         underTest.writeState(channel);
@@ -160,7 +161,7 @@ public class BasicTests extends IntegrationTests
         atkSpeed += 1;
         onGameTick(channel);
         assertSame(AttackState.DELAYED, underTest.attackState);
-        assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+        assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
 
         writeTestMessage("4. Check that the plugin counts down correctly", channel);
         while (atkSpeed > 0)
@@ -170,7 +171,7 @@ public class BasicTests extends IntegrationTests
             when(mockedClient.getTickCount()).thenReturn(tick);
             onGameTick(channel);
             assertSame(AttackState.DELAYED, underTest.attackState);
-            assertSame(atkSpeed, underTest.attackDelayHoldoffTicks);
+            assertEquals(atkSpeed, underTest.attackDelayHoldoffTicks);
         }
 
         performStateVerificationOrUpdate(channel, Paths.get(TESTDATA + "eatingFoodTest.txt"));

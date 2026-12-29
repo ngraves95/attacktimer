@@ -25,6 +25,7 @@ package com.attacktimer;
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -97,7 +98,7 @@ public class TormentedDemonsTest extends IntegrationTests
         onGameTick(channel);
 
         assertSame(AttackState.DELAYED_FIRST_TICK, underTest.attackState);
-        assertSame(expected, underTest.attackDelayHoldoffTicks);
+        assertEquals(expected, underTest.attackDelayHoldoffTicks);
 
         performStateVerificationOrUpdate(channel, Paths.get(TESTDATA + testName + ".txt"));
     }

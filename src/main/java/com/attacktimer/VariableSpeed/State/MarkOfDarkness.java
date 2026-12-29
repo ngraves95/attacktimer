@@ -26,6 +26,8 @@ package com.attacktimer.VariableSpeed.State;
  */
 
 import com.attacktimer.ClientUtils.Utils;
+import com.google.common.annotations.VisibleForTesting;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import net.runelite.api.Client;
@@ -42,8 +44,22 @@ public class MarkOfDarkness implements IStateTracker
 {
     private static final String MARK_OF_DARKNESS_MESSAGE = "You have placed a Mark of Darkness upon yourself.</col>";
 
-    private Instant modStartTime = Instant.now();
-    private Instant modEndTime = Instant.now();
+    private Clock clock;
+    private Instant modStartTime;
+    private Instant modEndTime;
+
+    public MarkOfDarkness()
+    {
+        this(Clock.systemUTC());
+    }
+
+    @VisibleForTesting
+    public MarkOfDarkness(Clock clock)
+    {
+        this.clock = clock;
+        this.modStartTime = Instant.EPOCH;
+        this.modEndTime = Instant.EPOCH;
+    }
 
     public void onChatMessage(Client client, ChatMessage event)
     {
@@ -51,7 +67,7 @@ public class MarkOfDarkness implements IStateTracker
         if (message.endsWith(MARK_OF_DARKNESS_MESSAGE))
         {
             final Duration duration = getMarkOfDarknessDuration(client);
-            this.modStartTime = Instant.now();
+            this.modStartTime = clock.instant();
             this.modEndTime = modStartTime.plus(duration);
         }
     }
@@ -62,8 +78,14 @@ public class MarkOfDarkness implements IStateTracker
      */
     public boolean isActive()
     {
-        final var n = Instant.now();
-        return this.modStartTime.isBefore(n) && this.modEndTime.isAfter(n);
+        final var n = clock.instant();
+        return !n.isBefore(this.modStartTime) && this.modEndTime.isAfter(n);
+    }
+
+    @VisibleForTesting
+    public void setClock(Clock clock)
+    {
+        this.clock = clock;
     }
 
     // Taken from the timers and buffs plugins (as of commit:
