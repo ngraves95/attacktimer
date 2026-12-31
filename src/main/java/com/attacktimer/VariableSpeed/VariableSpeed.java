@@ -58,7 +58,7 @@ public class VariableSpeed
 
     public VariableSpeed(final TickCount tickCount)
     {
-        this.yama = new Yama();
+        this.yama = new Yama(tickCount);
         this.markOfDarkness = new MarkOfDarkness();
         this.teleported = new Teleported(tickCount);
 

@@ -70,6 +70,10 @@ public class StateTrackersTest
         TickCount tc = new TickCount();
         Client client = mock(Client.class);
         assertEquals(0, tc.get());
+        // Valid tick 0 still matches, while negative sentinels (-1) never match
+        assertTrue(tc.isWithinNTicks(0, 1));
+        assertFalse(tc.isWithinNTicks(-1, 1));
+        assertFalse(tc.isWithinNTicks(-1, 30));
 
         for (int i = 0; i < 5; i++)
         {
@@ -83,10 +87,12 @@ public class StateTrackersTest
         assertTrue(tc.isWithinNTicks(3, 2));
         assertFalse(tc.isWithinNTicks(2, 2));
         assertFalse(tc.isWithinNTicks(6, 2));
+        assertFalse(tc.isWithinNTicks(-1, 30));
 
         tc.reset();
         assertEquals(0, tc.get());
         assertEquals(160, tc.cyclesSinceTick(client));
+        assertFalse(tc.isWithinNTicks(-1, 1));
     }
 
     @Test
@@ -166,7 +172,8 @@ public class StateTrackersTest
     @Test
     public void yamaTracksPhasesCooldownVoidFlaresAndKillReset()
     {
-        Yama yama = new Yama();
+        TickCount tc = new TickCount();
+        Yama yama = new Yama(tc);
         Client client = mock(Client.class);
         WorldView wv = mock(WorldView.class);
         when(client.getTopLevelWorldView()).thenReturn(wv);
@@ -175,6 +182,7 @@ public class StateTrackersTest
         });
 
         // Enter region
+        tc.onGameTick(client, new GameTick());
         yama.onGameTick(client, new GameTick());
         assertTrue(yama.inYamaRegion);
         assertEquals(YamaPhase.P1, yama.phase());
@@ -186,36 +194,45 @@ public class StateTrackersTest
         yama.onNpcSpawned(client, new NpcSpawned(yamaNpc));
         assertNotNull(yama.yama);
 
-        // P1 void flare HP is 138 (140 - 2)
+        // P1 void flare HP is 138 (140 - 2); <= 0 damage is ignored and same-tick recompute is idempotent
         NPC flare1 = mock(NPC.class);
         when(flare1.getId()).thenReturn(NpcID.YAMA_VOIDFLARE);
         assertEquals(flare1, Yama.isEitherVoidFlare(flare1, null));
         assertEquals(flare1, Yama.isEitherVoidFlare(null, flare1));
         assertNull(Yama.isEitherVoidFlare(yamaNpc, null));
 
+        yama.dealVoidFlareDamage(flare1, -1);
+        yama.dealVoidFlareDamage(flare1, 0);
         yama.dealVoidFlareDamage(flare1, 100);
+        yama.dealVoidFlareDamage(flare1, 100); // same tick recompute must not double-subtract
         assertFalse(yama.getVoidFlareDead(flare1));
+        tc.onGameTick(client, new GameTick());
         yama.dealVoidFlareDamage(flare1, 38);
         assertTrue(yama.getVoidFlareDead(flare1));
 
         // Transition P1 -> P2 on animation 12147; repeated ticks inside 20t cooldown do not double-advance
         when(yamaNpc.getAnimation()).thenReturn(12147);
+        tc.onGameTick(client, new GameTick());
         yama.onGameTick(client, new GameTick());
         assertEquals(YamaPhase.P2, yama.phase());
         for (int i = 0; i < 19; i++)
         {
+            tc.onGameTick(client, new GameTick());
             yama.onGameTick(client, new GameTick());
             assertEquals(YamaPhase.P2, yama.phase());
         }
         // Cooldown expired -> advances P2 -> P3
+        tc.onGameTick(client, new GameTick());
         yama.onGameTick(client, new GameTick());
         assertEquals(YamaPhase.P3, yama.phase());
 
         // P3 void flare HP is 69 (71 - 2)
         NPC flareP3 = mock(NPC.class);
         when(flareP3.getId()).thenReturn(NpcID.YAMA_VOIDFLARE);
+        yama.dealVoidFlareDamage(flareP3, -1); // negative sentinel must not add +1 HP
         yama.dealVoidFlareDamage(flareP3, 68);
         assertFalse(yama.getVoidFlareDead(flareP3));
+        tc.onGameTick(client, new GameTick());
         yama.dealVoidFlareDamage(flareP3, 1);
         assertTrue(yama.getVoidFlareDead(flareP3));
 

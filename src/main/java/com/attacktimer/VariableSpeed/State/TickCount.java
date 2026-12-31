@@ -68,6 +68,10 @@ public class TickCount implements IStateTracker
      */
     public boolean isWithinNTicks(int toCheckAgainst, int N)
     {
+        if (toCheckAgainst < 0)
+        {
+            return false;
+        }
         return this.tickCount <= toCheckAgainst + N && this.tickCount >= toCheckAgainst;
     }
 

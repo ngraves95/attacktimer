@@ -273,4 +273,64 @@ public class YamaCombatTest extends IntegrationTests
         s.fakeXp(Skill.HITPOINTS, 80); // 60 damage -> 48 - 60 <= 0 -> PurgingStaffSpec recomputes to 3t
         assertEquals(3, underTest.tickPeriod);
     }
+
+    @Test
+    public void purgingStaffSpecWithRealTickThenXpDropOrderDoesNotCorruptVoidFlareHp() throws Exception
+    {
+        CombatScenario s = new CombatScenario(mockedClient, mockedItemManager, mockedNpcManager, underTest);
+        s.regions(YAMA_REGION).tick();
+        NPC yama = s.spawnNpc(NpcID.YAMA);
+        // Advance Yama to P3 (void flare HP = 69)
+        when(yama.getAnimation()).thenReturn(YAMA_TRANSITION_ANIM);
+        s.tick(); // P2
+        s.ticks(20); // P3
+
+        NPC flare = s.mockNpc(NpcID.YAMA_VOIDFLARE, "Void flare");
+        s.equip(ItemID.PURGING_STAFF)
+                .spellbook(3) // ARCEUUS
+                .targetNpc(flare)
+                .specEnergy(1000)
+                .tick();
+
+        // Real event order with no prior XP drop: onGameTick fires first (dmgDealt == -1),
+        // then onFakeXpDrop arrives on the same tick inside inPreAttackWindow() with exact 69 dmg (92 HP XP)
+        s.specEnergy(750).playerAnim(AnimationData.MAGIC_ARCEUUS_DEMONBANE).tick();
+        assertEquals(5, underTest.tickPeriod);
+
+        s.fakeXp(Skill.HITPOINTS, 92); // 92 * 3/4 = 69 damage -> exact kill on P3 void flare
+        assertEquals(3, underTest.tickPeriod);
+    }
+
+    @Test
+    public void purgingStaffSpecSameTickRecomputationDoesNotDoubleSubtractDamage() throws Exception
+    {
+        CombatScenario s = new CombatScenario(mockedClient, mockedItemManager, mockedNpcManager, underTest);
+        s.regions(YAMA_REGION).tick();
+        NPC yama = s.spawnNpc(NpcID.YAMA);
+        when(yama.getAnimation()).thenReturn(-1);
+
+        NPC flare = s.mockNpc(NpcID.YAMA_VOIDFLARE, "Void flare");
+        s.equip(ItemID.PURGING_STAFF)
+                .spellbook(3) // ARCEUUS
+                .targetNpc(flare)
+                .specEnergy(1000)
+                .tick();
+
+        // Hit 1 on P1 void flare (138 HP): 90 damage (120 HP XP) leaves 48 HP -> must stay 5t
+        s.specEnergy(750).playerAnim(AnimationData.MAGIC_ARCEUUS_DEMONBANE).tick();
+        assertEquals(5, underTest.tickPeriod);
+        s.fakeXp(Skill.HITPOINTS, 120); // 90 dmg -> 48 HP left
+        assertEquals(5, underTest.tickPeriod);
+
+        // Second recomputation on the same tick (still inside inPreAttackWindow) must NOT double-subtract 90 dmg
+        s.fakeXp(Skill.HITPOINTS, 120);
+        assertEquals(5, underTest.tickPeriod);
+
+        // Next attack (different tick) dealing exact remaining 48 damage (64 HP XP) kills the flare -> 3t
+        s.markRendered().clearAnim().tick().markRendered().ticks(4);
+        s.specEnergy(500).playerAnim(AnimationData.MAGIC_ARCEUUS_DEMONBANE).tick();
+        assertEquals(5, underTest.tickPeriod);
+        s.fakeXp(Skill.HITPOINTS, 64); // 64 * 3/4 = 48 dmg -> 48 - 48 == 0 -> dead -> 3t
+        assertEquals(3, underTest.tickPeriod);
+    }
 }
